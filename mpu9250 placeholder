@@ -1,0 +1,39 @@
+FeatureScript 3029;
+import(path : "onshape/std/common.fs", version : "3029.0");
+
+annotation { "Feature Type Name" : "CanSat MPU9250 Placeholder" }
+export const cansatMpu9250Placeholder = defineFeature(function(context is Context, id is Id, definition is map)
+    precondition
+    {
+    }
+    {
+        const boardLength = 25 * millimeter;
+        const boardWidth = 15 * millimeter;
+        const boardThickness = 3 * millimeter;
+        const pcbBaseThickness = 1.6 * millimeter;
+        const l2BaseZ = 125 * millimeter;
+        const z0 = l2BaseZ + pcbBaseThickness;
+
+        // FIX 1: every component of the origin needs units
+        const sketchPlane = plane(vector(0 * meter, 0 * meter, z0), vector(0, 0, 1), vector(1, 0, 0));
+        const sk = newSketchOnPlane(context, id + "mpuSk", { "sketchPlane" : sketchPlane });
+
+        skRectangle(sk, "mpuBoard", {
+            "firstCorner" : vector(-boardLength / 2, -boardWidth / 2),
+            "secondCorner" : vector(boardLength / 2, boardWidth / 2)
+        });
+        skSolve(sk);
+
+        opExtrude(context, id + "mpuExtrude", {
+            "entities" : qSketchRegion(id + "mpuSk"),
+            "direction" : vector(0, 0, 1),   // FIX 2: unitless direction
+            "endBound" : BoundingType.BLIND,
+            "endDepth" : boardThickness
+        });
+
+        setProperty(context, {
+            "entities" : qCreatedBy(id + "mpuExtrude", EntityType.BODY),
+            "propertyType" : PropertyType.NAME,
+            "value" : "MPU9250_Placeholder"
+        });
+    });
