@@ -1,0 +1,32 @@
+FeatureScript 3029;
+import(path : "onshape/std/common.fs", version : "3029.0");
+
+annotation { "Feature Type Name" : "CanSat L2 PCB Base" }
+export const cansatL2PcbBase = defineFeature(function(context is Context, id is Id, definition is map)
+    precondition
+    {
+    }
+    {
+        // ---- L2 PCB base: SQUARE floor plate (MPU9250 left out for now), 99mm side ----
+        const sideLength = 99 * millimeter;
+        const pcbThickness = 1.6 * millimeter;
+        const z0 = 95 * millimeter; // updated to new L2 range start
+        const sketchPlane = plane(vector(0, 0, z0), vector(0, 0, 1), vector(1, 0, 0));
+        const sk = newSketchOnPlane(context, id + "l2PcbSk", { "sketchPlane" : sketchPlane });
+        skRectangle(sk, "pcb", {
+            "firstCorner" : vector(-sideLength / 2, -sideLength / 2),
+            "secondCorner" : vector(sideLength / 2, sideLength / 2)
+        });
+        skSolve(sk);
+        opExtrude(context, id + "l2PcbExtrude", {
+            "entities" : qSketchRegion(id + "l2PcbSk"),
+            "direction" : vector(0, 0, 1) * meter,
+            "endBound" : BoundingType.BLIND,
+            "endDepth" : pcbThickness
+        });
+        setProperty(context, {
+            "entities" : qCreatedBy(id + "l2PcbExtrude", EntityType.BODY),
+            "propertyType" : PropertyType.NAME,
+            "value" : "L2_PCB_Base"
+        });
+    });
