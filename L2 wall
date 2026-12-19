@@ -1,0 +1,99 @@
+FeatureScript 3029;
+import(path : "onshape/std/common.fs", version : "3029.0");
+ 
+annotation { "Feature Type Name" : "CanSat L2 Wall" }
+export const cansatL2Wall = defineFeature(function(context is Context, id is Id, definition is map)
+    precondition
+    {
+    }
+    {
+        // ---- L2 Wall geometry: 125mm to 155mm, hollow annular wall ----
+        const OD = 144 * millimeter;
+        const ID = 140 * millimeter;
+        const z0 = 95 * millimeter;
+        const z1 = 125 * millimeter;
+        const height = z1 - z0;
+
+        const sketchPlane = plane(vector(0, 0, z0), vector(0, 0, 1), vector(1, 0, 0));
+
+        // ---- Outer solid cylinder ----
+        const skOuter = newSketchOnPlane(context, id + "l2OuterSk", { "sketchPlane" : sketchPlane });
+        skCircle(skOuter, "outer", { "center" : vector(0, 0) * millimeter, "radius" : OD / 2 });
+        skSolve(skOuter);
+
+        opExtrude(context, id + "l2OuterExtrude", {
+            "entities" : qSketchRegion(id + "l2OuterSk"),
+            "direction" : vector(0, 0, 1) * meter,
+            "endBound" : BoundingType.BLIND,
+            "endDepth" : height
+        });
+
+        // ---- Inner solid cylinder (subtracted to make it hollow) ----
+        const skInner = newSketchOnPlane(context, id + "l2InnerSk", { "sketchPlane" : sketchPlane });
+        skCircle(skInner, "inner", { "center" : vector(0, 0) * millimeter, "radius" : ID / 2 });
+        skSolve(skInner);
+
+        opExtrude(context, id + "l2InnerExtrude", {
+            "entities" : qSketchRegion(id + "l2InnerSk"),
+            "direction" : vector(0, 0, 1) * meter,
+            "endBound" : BoundingType.BLIND,
+            "endDepth" : height
+        });
+
+        opBoolean(context, id + "l2Subtract", {
+            "tools" : qCreatedBy(id + "l2InnerExtrude", EntityType.BODY),
+            "targets" : qCreatedBy(id + "l2OuterExtrude", EntityType.BODY),
+            "operationType" : BooleanOperationType.SUBTRACTION
+        });
+
+        // ---- Sensor mounting holes: 4 per side, Y-axis, 2.5mm diameter ----
+        // 30mm height split into 5 equal gaps -> holes at 6, 12, 18, 24mm from layer bottom
+        const holeDia = 2.5 * millimeter;
+        const holeCutLength = 25 * millimeter;
+        const wallRadius = (OD + ID) / 4; // approx mid-wall radius (~71mm)
+
+        // Explicit unrolled hole cuts (avoids dynamic Id + number concatenation issues)
+        makeL2Hole(context, id + "holePos1", 6 * millimeter, 1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+        makeL2Hole(context, id + "holePos2", 12 * millimeter, 1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+        makeL2Hole(context, id + "holePos3", 18 * millimeter, 1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+        makeL2Hole(context, id + "holePos4", 24 * millimeter, 1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+
+        makeL2Hole(context, id + "holeNeg1", 6 * millimeter, -1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+        makeL2Hole(context, id + "holeNeg2", 12 * millimeter, -1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+        makeL2Hole(context, id + "holeNeg3", 18 * millimeter, -1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+        makeL2Hole(context, id + "holeNeg4", 24 * millimeter, -1, z0, wallRadius, holeCutLength, holeDia, id + "l2OuterExtrude");
+
+        setProperty(context, {
+            "entities" : qCreatedBy(id + "l2OuterExtrude", EntityType.BODY),
+            "propertyType" : PropertyType.NAME,
+            "value" : "L2_Wall"
+        });
+    });
+
+function makeL2Hole(context is Context, holeId is Id, zOffset is ValueWithUnits, side is number, z0 is ValueWithUnits, wallRadius is ValueWithUnits, holeCutLength is ValueWithUnits, holeDia is ValueWithUnits, targetId is Id)
+{
+    const holeZ = z0 + zOffset;
+    const startY = side * (wallRadius - holeCutLength / 2);
+    const holePlane = plane(
+        vector(0, startY, holeZ),
+        vector(0, side, 0),
+        vector(1, 0, 0)
+    );
+
+    const skHole = newSketchOnPlane(context, holeId + "Sk", { "sketchPlane" : holePlane });
+    skCircle(skHole, "hole", { "center" : vector(0, 0) * millimeter, "radius" : holeDia / 2 });
+    skSolve(skHole);
+
+    opExtrude(context, holeId + "Extrude", {
+        "entities" : qSketchRegion(holeId + "Sk"),
+        "direction" : vector(0, side, 0) * meter,
+        "endBound" : BoundingType.BLIND,
+        "endDepth" : holeCutLength
+    });
+
+    opBoolean(context, holeId + "Cut", {
+        "tools" : qCreatedBy(holeId + "Extrude", EntityType.BODY),
+        "targets" : qCreatedBy(targetId, EntityType.BODY),
+        "operationType" : BooleanOperationType.SUBTRACTION
+    });
+}
